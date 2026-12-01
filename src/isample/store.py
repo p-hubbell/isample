@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS urls (
 CREATE TABLE IF NOT EXISTS samples (
     path TEXT NOT NULL, url TEXT NOT NULL, shortcode TEXT NOT NULL, position INTEGER NOT NULL,
     account TEXT, caption TEXT, bpm INTEGER, key TEXT, saved TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER);
 CREATE INDEX IF NOT EXISTS samples_by_post ON samples (shortcode, position);
 """
 
@@ -94,6 +95,15 @@ class Store:
 
     def set_reply_id(self, msg_id: int, reply_id: int) -> None:
         self._q("UPDATE messages SET reply_id = ? WHERE id = ?", (reply_id, msg_id))
+
+    def history_mark(self) -> int | None:
+        """Newest channel message catch-up has read (and recorded, if it had links)."""
+        rows = self._q("SELECT value FROM meta WHERE key = 'history_mark'")
+        return rows[0][0] if rows else None
+
+    def set_history_mark(self, msg_id: int) -> None:
+        self._q("INSERT INTO meta (key, value) VALUES ('history_mark', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = MAX(value, excluded.value)", (msg_id,))
 
     # --- per-URL status
     def set_status(self, msg_id: int, url: str, status: UrlStatus, *, reason: str | None = None,

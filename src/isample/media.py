@@ -69,7 +69,8 @@ def classify_error(stderr: str) -> FetchError:
     if any(p in low for p in _NO_AUDIO):
         return FetchError("permanent", NO_AUDIO)
     reason = _PREFIX.sub("", last).split("; please report", 1)[0].strip()[:200] or "unknown error"
-    kind = "permanent" if any(p in low for p in _PERMANENT) else "temporary"
+    transient = any(t in low for t in ("rate-limit", "rate limit", "login required", "429"))
+    kind = "permanent" if any(p in low for p in _PERMANENT) and not transient else "temporary"
     return FetchError(kind, reason)
 
 

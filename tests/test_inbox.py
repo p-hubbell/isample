@@ -172,3 +172,31 @@ def test_mark_crashed_during_retry_pushes_next_attempt_out(store, inbox, results
     inbox.mark_crashed(4, RuntimeError("boom"), [NORM_AAA])
     assert inbox.still_due(4, [NORM_AAA], timedelta(hours=3)) == []
     assert store.url_states(4)[NORM_AAA].first_failure_at == T0
+
+
+# --- review fixes
+def test_reaction_for_nothing_is_not_success():
+    assert reaction_for([]) == "❌"
+
+
+def test_admit_records_before_processing(store, inbox, calls):
+    assert inbox.admit(Incoming(20, OWNER, CHAN, f"{URL_AAA} {PROFILE}"))
+    assert calls == [] and store.pending() == [(20, NORM_AAA), (20, PROFILE)]
+    assert not inbox.admit(Incoming(20, OWNER, CHAN, URL_AAA))       # already recorded
+    assert not inbox.admit(Incoming(21, OTHER, CHAN, URL_AAA))
+    assert not inbox.admit(Incoming(22, OWNER, CHAN, "no links"))
+    out = inbox.handle(Incoming(20, OWNER, CHAN, f"{URL_AAA} {PROFILE}"))
+    assert out.reaction == "❌" and out.reply.splitlines() == ['saved as "AAA.wav"', f"not a post or reel: {PROFILE}"]
+
+
+def test_mark_crashed_gives_up_after_seven_days(store, inbox, clock):
+    store.record_message(30, [NORM_AAA])
+    inbox.mark_crashed(30, RuntimeError("bug"))
+    clock.now = T0 + timedelta(days=7)
+    out = inbox.mark_crashed(30, RuntimeError("bug"), [NORM_AAA])
+    assert out.reaction == "❌" and out.reply == "failed: internal error: RuntimeError: bug"
+
+
+def test_mark_crashed_with_nothing_recorded_is_visible(inbox):
+    out = inbox.mark_crashed(31, ValueError("bad"))
+    assert out.reaction == "❌" and out.reply == "failed: internal error: ValueError: bad"

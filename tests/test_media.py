@@ -188,3 +188,8 @@ def test_to_wav_bad_input_is_fetch_error(tmp_path):
     src = tmp_path / "bad.m4a"; src.write_bytes(b"nope")
     with pytest.raises(FetchError):
         to_wav(src, tmp_path / "o.wav", "c")
+
+
+def test_old_ytdlp_not_available_with_rate_limit_is_temporary():
+    e = classify_error("ERROR: [Instagram] X: Requested content is not available, rate-limit reached or login required")
+    assert e.kind == "temporary"

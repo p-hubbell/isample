@@ -61,6 +61,7 @@ class Worker(discord.Client):
         self.inbox = inbox
         self.queue: asyncio.Queue = asyncio.Queue()
         self.catchup_lock = asyncio.Lock()
+        self.catchup_failed = False
         self.my_reaction: dict[int, str] = {}
 
     # --- lifecycle
@@ -81,6 +82,7 @@ class Worker(discord.Client):
 
     async def on_message(self, message: discord.Message) -> None:
         if self.inbox.accepts(_incoming(message)):
+            self.inbox.admit(_incoming(message))  # recorded before queueing: survives a restart
             self.queue.put_nowait(PostJob(message))
 
     # --- catch-up and timers
@@ -93,20 +95,28 @@ class Worker(discord.Client):
                 channel = await self._channel()
                 for msg_id, urls in _group(self.store.pending()).items():
                     self.queue.put_nowait(ResumeJob(msg_id, urls))
-                last = self.store.last_message_id()
-                if last is None:
+                # The history mark only moves as history is read and recorded; live messages never move
+                # it, so a failed or interrupted catch-up resumes where it stopped.
+                mark = self.store.history_mark()
+                if mark is None:  # first run: the newest N messages, processed oldest first
                     history = [m async for m in channel.history(limit=FIRST_RUN_HISTORY)][::-1]
                 else:
                     history = [m async for m in channel.history(
-                        after=discord.Object(id=last), oldest_first=True, limit=None)]
+                        after=discord.Object(id=mark), oldest_first=True, limit=None)]
+                n = 0
                 for m in history:
                     if self.inbox.accepts(_incoming(m)):
+                        self.inbox.admit(_incoming(m))
                         self.queue.put_nowait(PostJob(m))
+                    self.store.set_history_mark(m.id)
+                    n += 1
                 self.store.mark_all_retries_due()
                 self._enqueue_due()
-                log.info("catch-up queued %d history messages", len(history))
+                self.catchup_failed = False
+                log.info("catch-up read %d history messages", n)
             except Exception:
-                log.exception("catch-up failed; will try again on the next reconnect or timer")
+                self.catchup_failed = True
+                log.exception("catch-up failed; retrying on the next reconnect or 15-minute timer")
 
     def _enqueue_due(self) -> None:
         for msg_id, urls in _group(self.store.due_retries(now_utc(), self.cfg.retry_interval)).items():
@@ -115,6 +125,8 @@ class Worker(discord.Client):
     async def _retry_loop(self) -> None:
         while True:
             await asyncio.sleep(RETRY_CHECK_SECONDS)
+            if self.catchup_failed:
+                await self._catch_up()
             self._enqueue_due()
 
     async def _update_loop(self) -> None:
@@ -189,12 +201,15 @@ class Worker(discord.Client):
             log.warning("could not react to %s", message.id)
 
     async def _report(self, message: discord.Message | None, outcome: Outcome) -> None:
+        for path in outcome.saved:  # first: the sample exists whatever Discord does next
+            await asyncio.to_thread(macos.notify, "iSample", f"Saved {path.name}")
         await self._set_reaction(message, outcome.reaction)
         text = outcome.reply if len(outcome.reply) <= DISCORD_LIMIT else outcome.reply[: DISCORD_LIMIT - 1] + "…"
         if message is not None and text:
-            await self._reply(message, text)
-        for path in outcome.saved:
-            await asyncio.to_thread(macos.notify, "iSample", f"Saved {path.name}")
+            try:
+                await self._reply(message, text)
+            except discord.HTTPException:
+                log.warning("could not post or edit the reply for %s", message.id)
 
     async def _reply(self, message: discord.Message, text: str) -> None:
         rid = self.store.reply_id(message.id)

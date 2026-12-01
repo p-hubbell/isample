@@ -79,3 +79,9 @@ def test_persists_across_instances(store, tmp_path):
     store.record_message(5, ["u"])
     again = Store(store.db_path, store.index_csv)
     assert again.pending() == [(5, "u")]
+
+
+def test_history_mark_roundtrip(store):
+    assert store.history_mark() is None
+    store.set_history_mark(42); store.set_history_mark(40)  # never moves backwards
+    assert store.history_mark() == 42

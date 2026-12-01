@@ -43,7 +43,7 @@ def reaction_for(statuses: Iterable[UrlStatus]) -> str:
         return "⏳"
     if "retry" in st:
         return "🔁"
-    if "failed" in st:
+    if "failed" in st or not st:  # nothing recorded is never a success
         return "❌"
     return "✅"
 
@@ -60,6 +60,18 @@ class Inbox:
 
     def accepts(self, msg: Incoming) -> bool:
         return msg.channel_id == self.channel_id and msg.author_id == self.owner_id
+
+    def admit(self, msg: Incoming) -> bool:
+        """Record a new message's links as pending before any work, so a crash or restart can't lose it.
+
+        True if it was newly recorded."""
+        if not self.accepts(msg) or self.store.has_message(msg.id):
+            return False
+        links = instagram_links(msg.text)
+        if not links:
+            return False
+        self.store.record_message(msg.id, [x.url if isinstance(x, PostRef) else x for x in links])
+        return True
 
     def needs_work(self, msg: Incoming) -> bool:
         """Whether handle() would process anything (decides if the bot shows ⏳ first)."""
@@ -84,43 +96,43 @@ class Inbox:
     def mark_crashed(self, msg_id: int, error: BaseException, urls: list[str] = ()) -> Outcome:
         """An unexpected error: pending URLs become retries so the give-up clock applies, never a silent stall."""
         now = self.clock()
-        line = f"will retry: internal error: {type(error).__name__}: {error}"[:300]
-        for u, s in self.store.url_states(msg_id).items():
+        detail = f"internal error: {type(error).__name__}: {error}"[:280]
+        states = self.store.url_states(msg_id)
+        if not states:
+            return Outcome(msg_id, "❌", f"failed: {detail}")
+        for u, s in states.items():
             if s.status == "pending" or (u in urls and s.status == "retry"):
-                self.store.set_status(msg_id, u, "retry", reason=line, now=now)
+                self._set_retry(msg_id, u, detail, now)
         return self.outcome(msg_id)
+
+    def _set_retry(self, msg_id: int, url: str, reason: str, now: datetime) -> None:
+        """Store a temporary failure; after give_up_after since the first one it becomes permanent."""
+        self.store.set_status(msg_id, url, "retry", reason=f"will retry: {reason}", now=now)
+        first = self.store.url_states(msg_id)[url].first_failure_at
+        if first is not None and now - first >= self.give_up_after:
+            self.store.set_status(msg_id, url, "failed", reason=f"failed: {reason}", now=now)
 
     def handle(self, msg: Incoming) -> Outcome | None:
         if not self.accepts(msg):
             return None
-        if self.store.has_message(msg.id):
-            pending = [u for u, s in self.store.url_states(msg.id).items() if s.status == "pending"]
-            return self.resume(msg.id, pending) if pending else None
-        links = instagram_links(msg.text)
-        if not links:
+        self.admit(msg)
+        if not self.store.has_message(msg.id):
             return None
-        self.store.record_message(msg.id, [x.url if isinstance(x, PostRef) else x for x in links])
-        now = self.clock()
-        for x in links:
-            if isinstance(x, str):
-                self.store.set_status(msg.id, x, "failed", reason=NOT_A_POST + x, now=now)
-        return self.resume(msg.id, [x.url for x in links if isinstance(x, PostRef)])
+        pending = [u for u, s in self.store.url_states(msg.id).items() if s.status == "pending"]
+        return self.resume(msg.id, pending) if pending else None
 
     def resume(self, msg_id: int, urls: list[str]) -> Outcome:
         new: list[Path] = []
         for url in urls:
             ref = parse_post_url(url)
-            if ref is None:
+            if ref is None:  # recorded as-is because it is not a post/reel link
+                self.store.set_status(msg_id, url, "failed", reason=NOT_A_POST + url, now=self.clock())
                 continue
             result = self.process(ref)
             new += result.new
             now = self.clock()
             if result.status == "retry":
-                self.store.set_status(msg_id, url, "retry", reason=result.line, now=now)
-                first = self.store.url_states(msg_id)[url].first_failure_at
-                if first is not None and now - first >= self.give_up_after:
-                    line = "failed: " + result.line.removeprefix("will retry: ")
-                    self.store.set_status(msg_id, url, "failed", reason=line, now=now)
+                self._set_retry(msg_id, url, result.line.removeprefix("will retry: "), now)
             else:
                 self.store.set_status(msg_id, url, result.status, reason=result.line, now=now)
         return self.outcome(msg_id, new)
