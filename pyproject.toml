@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "isample"
+version = "0.1.0"
+description = "Turn Instagram posts shared to Discord into tagged WAV samples"
+requires-python = ">=3.11"
+dependencies = [
+    "discord.py>=2.4",
+    "yt-dlp",
+    "librosa>=0.10",
+    "soundfile",
+    "numpy",
+    "keyring",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+isample = "isample.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
