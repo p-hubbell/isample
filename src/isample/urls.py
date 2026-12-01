@@ -70,5 +70,20 @@ def extract_post_urls(text: str) -> list[PostRef]:
     return out
 
 
+def instagram_links(text: str) -> list[PostRef | str]:
+    """Every Instagram link in message order: a PostRef for posts/reels/shares, the raw string otherwise.
+
+    De-duplicated the same way as extract_post_urls (and identical raw strings)."""
+    seen: set = set()
+    out: list[PostRef | str] = []
+    for raw in _find_urls(text):
+        ref = _classify(raw)
+        k = (ref.kind, ref.shortcode) if ref else raw
+        if k not in seen:
+            seen.add(k)
+            out.append(ref or raw)
+    return out
+
+
 def non_post_instagram_urls(text: str) -> list[str]:
     return [raw for raw in _find_urls(text) if _classify(raw) is None]

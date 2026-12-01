@@ -24,6 +24,7 @@ class UrlResult:
     status: Literal["saved", "retry", "failed"]
     line: str
     files: list[Path] = field(default_factory=list)
+    new: list[Path] = field(default_factory=list)  # files written by this call (for notifications)
 
 
 @dataclass
@@ -122,9 +123,9 @@ def process_post(ref: PostRef, *, store: Store, samples_dir: Path, cookies_brows
                 leftover.unlink(missing_ok=True)
 
         files = [by_number[k] for k in sorted(by_number)]
-        return UrlResult("saved", _line(files, new), files)
+        return UrlResult("saved", _line(files, new), files, list(saved))
     except FetchError as e:
         log.info("%s: %s %s", ref.url, e.kind, e.reason)
         if e.kind == "temporary":
-            return UrlResult("retry", f"will retry: {e.reason}", saved)
-        return UrlResult("failed", f"failed: {e.reason}", saved)
+            return UrlResult("retry", f"will retry: {e.reason}", list(saved), list(saved))
+        return UrlResult("failed", f"failed: {e.reason}", list(saved), list(saved))
