@@ -1,0 +1,61 @@
+{
+ "_type": "video",
+ "id": "DejxTcltRBX",
+ "channel": "beatsbycryptic",
+ "uploader_id": "17822744542",
+ "uploader": "cryptic ©",
+ "description": "circles ⭕️ sample this. \n\n#musicproducer #flstudio #soundscience",
+ "title": "Video by beatsbycryptic",
+ "webpage_url": "https://www.instagram.com/reel/DejxTcltRBX/",
+ "playlist_index": null,
+ "formats": [
+  {
+   "format_id": "dash-28691305343868726a",
+   "ext": "m4a",
+   "vcodec": "none",
+   "acodec": "mp4a.40.5"
+  },
+  {
+   "format_id": "1",
+   "ext": "mp4",
+   "vcodec": null,
+   "acodec": null
+  },
+  {
+   "format_id": "2",
+   "ext": "mp4",
+   "vcodec": null,
+   "acodec": null
+  },
+  {
+   "format_id": "3",
+   "ext": "mp4",
+   "vcodec": null,
+   "acodec": null
+  },
+  {
+   "format_id": "dash-28691307473868513v",
+   "ext": "mp4",
+   "vcodec": "vp09.00.21.08.00.01.01.01.00",
+   "acodec": "none"
+  },
+  {
+   "format_id": "dash-28691307480535179v",
+   "ext": "mp4",
+   "vcodec": "vp09.00.30.08.00.01.01.01.00",
+   "acodec": "none"
+  },
+  {
+   "format_id": "dash-28691307477201846v",
+   "ext": "mp4",
+   "vcodec": "vp09.00.31.08.00.01.01.01.00",
+   "acodec": "none"
+  },
+  {
+   "format_id": "dash-28691307470535180v",
+   "ext": "mp4",
+   "vcodec": "vp09.00.40.08.00.01.01.01.00",
+   "acodec": "none"
+  }
+ ]
+}
