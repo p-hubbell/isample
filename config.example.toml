@@ -1,0 +1,10 @@
+# iSample config. Copy to: ~/Library/Application Support/isample/config.toml
+# IDs come from Discord with Developer Mode on (right-click > Copy ID). No quotes.
+
+channel_id = 123456789012345678   # the #samples channel
+owner_id = 234567890123456789     # your own Discord user ID; only your messages are acted on
+
+# samples_dir = "~/Music/iSample"
+# cookies_browser = "chrome"      # read Instagram login cookies for login-gated posts (chrome, safari, firefox, brave, ...)
+# retry_interval_hours = 3
+# give_up_after_days = 7

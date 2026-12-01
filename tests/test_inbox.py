@@ -138,3 +138,37 @@ def test_gives_up_after_seven_days(store, inbox, results, clock):
     out = inbox.resume(10, [NORM_AAA])
     assert out.reaction == "❌" and out.reply == "failed: login required"
     assert store.url_states(10)[NORM_AAA].status == "failed"
+
+
+# --- helpers the Discord glue uses
+def test_needs_work(inbox, store):
+    assert inbox.needs_work(Incoming(1, OWNER, CHAN, URL_AAA))
+    assert not inbox.needs_work(Incoming(1, OTHER, CHAN, URL_AAA))
+    assert not inbox.needs_work(Incoming(1, OWNER, CHAN, "no links"))
+    inbox.handle(Incoming(1, OWNER, CHAN, URL_AAA))
+    assert not inbox.needs_work(Incoming(1, OWNER, CHAN, URL_AAA))
+
+
+def test_still_due_filters_out_processed_retries(inbox, results, clock):
+    results["AAA"] = UrlResult("retry", "will retry: x")
+    inbox.handle(Incoming(1, OWNER, CHAN, URL_AAA))
+    assert inbox.still_due(1, [NORM_AAA], timedelta(hours=3)) == []
+    clock.now = T0 + timedelta(hours=3)
+    assert inbox.still_due(1, [NORM_AAA], timedelta(hours=3)) == [NORM_AAA]
+
+
+def test_mark_crashed_turns_pending_into_retry(store, inbox):
+    store.record_message(3, [NORM_AAA])
+    out = inbox.mark_crashed(3, RuntimeError("boom"))
+    assert out.reaction == "🔁" and out.reply == "will retry: internal error: RuntimeError: boom"
+    assert store.url_states(3)[NORM_AAA].status == "retry"
+
+
+def test_mark_crashed_during_retry_pushes_next_attempt_out(store, inbox, results, clock):
+    results["AAA"] = UrlResult("retry", "will retry: x")
+    inbox.handle(Incoming(4, OWNER, CHAN, URL_AAA))
+    clock.now = T0 + timedelta(hours=3)
+    assert inbox.still_due(4, [NORM_AAA], timedelta(hours=3)) == [NORM_AAA]
+    inbox.mark_crashed(4, RuntimeError("boom"), [NORM_AAA])
+    assert inbox.still_due(4, [NORM_AAA], timedelta(hours=3)) == []
+    assert store.url_states(4)[NORM_AAA].first_failure_at == T0

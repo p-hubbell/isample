@@ -61,6 +61,35 @@ class Inbox:
     def accepts(self, msg: Incoming) -> bool:
         return msg.channel_id == self.channel_id and msg.author_id == self.owner_id
 
+    def needs_work(self, msg: Incoming) -> bool:
+        """Whether handle() would process anything (decides if the bot shows ⏳ first)."""
+        if not self.accepts(msg):
+            return False
+        if self.store.has_message(msg.id):
+            return any(s.status == "pending" for s in self.store.url_states(msg.id).values())
+        return bool(instagram_links(msg.text))
+
+    def still_due(self, msg_id: int, urls: list[str], retry_interval: timedelta) -> list[str]:
+        """Drop URLs another queued job already handled (a retry job can be queued twice)."""
+        now = self.clock()
+        states = self.store.url_states(msg_id)
+        out = []
+        for u in urls:
+            s = states.get(u)
+            if s and (s.status == "pending" or (
+                    s.status == "retry" and (s.last_attempt_at is None or s.last_attempt_at + retry_interval <= now))):
+                out.append(u)
+        return out
+
+    def mark_crashed(self, msg_id: int, error: BaseException, urls: list[str] = ()) -> Outcome:
+        """An unexpected error: pending URLs become retries so the give-up clock applies, never a silent stall."""
+        now = self.clock()
+        line = f"will retry: internal error: {type(error).__name__}: {error}"[:300]
+        for u, s in self.store.url_states(msg_id).items():
+            if s.status == "pending" or (u in urls and s.status == "retry"):
+                self.store.set_status(msg_id, u, "retry", reason=line, now=now)
+        return self.outcome(msg_id)
+
     def handle(self, msg: Incoming) -> Outcome | None:
         if not self.accepts(msg):
             return None
