@@ -15,7 +15,7 @@ def test_plist():
     d = plistlib.loads(launch_agent_plist("/py", Path("/l.log")))
     assert d["Label"] == "com.isample.worker" and d["KeepAlive"] is True and d["RunAtLoad"] is True
     assert d["ProgramArguments"] == ["/py", "-m", "isample", "run"]
-    assert d["StandardOutPath"] == d["StandardErrorPath"] == "/l.log"
+    assert d["StandardOutPath"] == d["StandardErrorPath"] == str(Path("/l.log"))
 
 
 def test_plist_path_includes_homebrew_for_ffmpeg():

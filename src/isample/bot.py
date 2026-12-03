@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from dataclasses import dataclass
 from datetime import date
 
 import discord
 
-from . import macos, media
+from . import media, system
 from .config import APP_DIR, Config
 from .inbox import Inbox, Incoming, Outcome, now_utc
 from .pipeline import clean_tmp, process_post
@@ -202,7 +203,7 @@ class Worker(discord.Client):
 
     async def _report(self, message: discord.Message | None, outcome: Outcome) -> None:
         for path in outcome.saved:  # first: the sample exists whatever Discord does next
-            await asyncio.to_thread(macos.notify, "iSample", f"Saved {path.name}")
+            await asyncio.to_thread(system.notify, "iSample", f"Saved {path.name}")
         await self._set_reaction(message, outcome.reaction)
         text = outcome.reply if len(outcome.reply) <= DISCORD_LIMIT else outcome.reply[: DISCORD_LIMIT - 1] + "…"
         if message is not None and text:
@@ -228,7 +229,19 @@ class Worker(discord.Client):
             log.warning("could not reply to %s", message.id)
 
 
-def run(cfg: Config) -> None:
+def supervise(once, *, sleep=time.sleep, delay: int = 30) -> None:
+    """Keep the worker up where nothing else restarts it (Windows); Ctrl-C still stops it."""
+    while True:
+        try:
+            once()
+        except Exception:
+            log.exception("worker stopped; restarting in %d s", delay)
+        else:
+            log.warning("worker exited; restarting in %d s", delay)
+        sleep(delay)
+
+
+def run(cfg: Config, *, keep_alive: bool = False) -> None:
     store = Store(APP_DIR / "state.sqlite", cfg.index_csv)
 
     def process(ref):
@@ -236,4 +249,11 @@ def run(cfg: Config) -> None:
                             today=date.today())
 
     inbox = Inbox(store, process, cfg.owner_id, cfg.channel_id, give_up_after=cfg.give_up_after)
-    Worker(cfg, store, inbox).run(macos.get_token(), log_handler=None)
+
+    def once() -> None:
+        Worker(cfg, store, inbox).run(system.get_token(), log_handler=None)
+
+    if keep_alive:
+        supervise(once)
+    else:
+        once()

@@ -1,14 +1,26 @@
-"""Config file: ~/Library/Application Support/isample/config.toml."""
+"""Config file: ~/Library/Application Support/isample/config.toml (macOS) or %APPDATA%\\isample\\config.toml (Windows)."""
 
 from __future__ import annotations
 
+import os
+import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
-APP_DIR = Path("~/Library/Application Support/isample").expanduser()
-LOG_PATH = Path("~/Library/Logs/isample.log").expanduser()
+
+
+def default_dirs(platform: str, environ, home: Path) -> tuple[Path, Path]:
+    """(folder holding config.toml and state, log file) for this platform."""
+    if platform == "win32":
+        roaming = Path(environ.get("APPDATA") or home / "AppData" / "Roaming")
+        local = Path(environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+        return roaming / "isample", local / "isample" / "isample.log"
+    return home / "Library" / "Application Support" / "isample", home / "Library" / "Logs" / "isample.log"
+
+
+APP_DIR, LOG_PATH = default_dirs(sys.platform, os.environ, Path.home())
 DEFAULT_SAMPLES_DIR = "~/Music/iSample"
 
 

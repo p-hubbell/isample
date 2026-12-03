@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -193,3 +194,15 @@ def test_to_wav_bad_input_is_fetch_error(tmp_path):
 def test_old_ytdlp_not_available_with_rate_limit_is_temporary():
     e = classify_error("ERROR: [Instagram] X: Requested content is not available, rate-limit reached or login required")
     assert e.kind == "temporary"
+
+
+# --- subprocess text is UTF-8 everywhere (Windows pipes default to the ANSI code page)
+def test_run_round_trips_emoji_captions():
+    proc = media._run([sys.executable, "-c", "import sys; print(sys.stdout.encoding.lower(), '⭕️ é')"], 60)
+    assert proc.returncode == 0 and proc.stdout.split() == ["utf-8", "⭕️", "é"]
+
+
+def test_child_kwargs_hide_console_windows_on_windows():
+    kw = media.child_kwargs("win32", {"PATH": "x"})
+    assert kw["creationflags"] == 0x08000000 and kw["env"]["PYTHONUTF8"] == "1" and kw["env"]["PATH"] == "x"
+    assert media.child_kwargs("darwin", {})["creationflags"] == 0

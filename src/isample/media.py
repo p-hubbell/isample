@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -74,8 +75,20 @@ def classify_error(stderr: str) -> FetchError:
     return FetchError(kind, reason)
 
 
+CREATE_NO_WINDOW = 0x08000000  # subprocess.CREATE_NO_WINDOW, which only exists on Windows
+
+
+def child_kwargs(platform: str = sys.platform, environ: dict | None = None) -> dict:
+    """UTF-8 text in both directions (captions carry emoji; Windows pipes default to the ANSI code page),
+    and no console window flashing up for each yt-dlp/ffmpeg run under the windowless pythonw."""
+    env = dict(os.environ if environ is None else environ)
+    env["PYTHONUTF8"] = "1"
+    return {"env": env, "creationflags": CREATE_NO_WINDOW if platform == "win32" else 0}
+
+
 def _run(cmd: list[str], timeout: float) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          timeout=timeout, stdin=subprocess.DEVNULL, **child_kwargs())
 
 
 def _ytdlp(args: list[str], cookies_browser: str | None, timeout: float) -> subprocess.CompletedProcess:

@@ -45,7 +45,7 @@ def http_error(status):
 
 def test_report_survives_discord_errors_and_still_notifies(monkeypatch):
     notes = []
-    monkeypatch.setattr(botmod.macos, "notify", lambda t, m: notes.append(m))
+    monkeypatch.setattr(botmod.system, "notify", lambda t, m: notes.append(m))
     monkeypatch.setattr(botmod.Worker, "user", property(lambda self: None))
     msg = FakeMessage(1, fetch_error=http_error(503))
     w = make_worker(reply_id=55)

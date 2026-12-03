@@ -1,4 +1,4 @@
-"""Keychain token, notifications and the launchd user agent."""
+"""macOS: notifications and the launchd user agent."""
 
 from __future__ import annotations
 
@@ -10,26 +10,9 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-KEYCHAIN_SERVICE = "isample"
-KEYCHAIN_ACCOUNT = "discord-bot-token"
 LABEL = "com.isample.worker"
 PLIST_PATH = Path(f"~/Library/LaunchAgents/{LABEL}.plist").expanduser()
 AGENT_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-
-
-def get_token() -> str:
-    import keyring
-
-    token = keyring.get_password(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT)
-    if not token:
-        raise RuntimeError("no Discord bot token in the Keychain; run: python -m isample set-token")
-    return token
-
-
-def set_token(token: str) -> None:
-    import keyring
-
-    keyring.set_password(KEYCHAIN_SERVICE, KEYCHAIN_ACCOUNT, token.strip())
 
 
 def notify_command(title: str, message: str) -> list[str]:
@@ -64,12 +47,13 @@ def _domain() -> str:
     return f"gui/{os.getuid()}"
 
 
-def install_agent(python: str, log_path: Path) -> None:
+def install_agent(python: str, log_path: Path) -> str:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], capture_output=True)  # ok if not loaded
     PLIST_PATH.write_bytes(launch_agent_plist(python, log_path))
     subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST_PATH)], check=True)
+    return str(PLIST_PATH)
 
 
 def uninstall_agent() -> None:
