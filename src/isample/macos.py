@@ -6,6 +6,7 @@ import logging
 import os
 import plistlib
 import subprocess
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -47,13 +48,27 @@ def _domain() -> str:
     return f"gui/{os.getuid()}"
 
 
+def _loaded() -> bool:
+    return subprocess.run(["launchctl", "print", f"{_domain()}/{LABEL}"], capture_output=True).returncode == 0
+
+
 def install_agent(python: str, log_path: Path) -> str:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     PLIST_PATH.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["launchctl", "bootout", f"{_domain()}/{LABEL}"], capture_output=True)  # ok if not loaded
+    # bootout returns before the old agent is gone, and bootstrapping meanwhile fails with error 5.
+    for _ in range(50):
+        if not _loaded():
+            break
+        time.sleep(0.2)
     PLIST_PATH.write_bytes(launch_agent_plist(python, log_path))
-    subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST_PATH)], check=True)
-    return str(PLIST_PATH)
+    for attempt in range(5):
+        proc = subprocess.run(["launchctl", "bootstrap", _domain(), str(PLIST_PATH)],
+                              capture_output=True, text=True)
+        if proc.returncode == 0:
+            return str(PLIST_PATH)
+        time.sleep(1)
+    raise RuntimeError(f"launchctl bootstrap failed: {proc.stderr.strip()}")
 
 
 def uninstall_agent() -> None:

@@ -22,3 +22,27 @@ def test_plist_path_includes_homebrew_for_ffmpeg():
     # launchd agents get /usr/bin:/bin:/usr/sbin:/sbin only; ffmpeg lives in /opt/homebrew/bin.
     d = plistlib.loads(launch_agent_plist("/py", Path("/l.log")))
     assert "/opt/homebrew/bin" in d["EnvironmentVariables"]["PATH"].split(":")
+
+
+def test_reinstall_waits_for_old_agent_to_unload(monkeypatch, tmp_path):
+    # `launchctl bootout` returns before the old agent is gone; bootstrapping then fails with error 5.
+    from isample import macos
+    calls, state = [], {"prints_until_gone": 2, "bootstrap_failures": 1}
+
+    def fake_run(cmd, **kw):
+        calls.append(cmd[1])
+        rc = 0
+        if cmd[1] == "print":
+            rc = 0 if state["prints_until_gone"] > 0 else 113
+            state["prints_until_gone"] -= 1
+        elif cmd[1] == "bootstrap" and state["bootstrap_failures"]:
+            state["bootstrap_failures"] -= 1
+            rc = 5
+        return type("P", (), {"returncode": rc, "stdout": "", "stderr": "Bootstrap failed: 5"})()
+
+    monkeypatch.setattr(macos.subprocess, "run", fake_run)
+    monkeypatch.setattr(macos, "PLIST_PATH", tmp_path / "agent.plist")
+    monkeypatch.setattr(macos.time, "sleep", lambda s: None)
+    macos.install_agent("/py", tmp_path / "l.log")
+    assert calls[0] == "bootout" and calls.count("bootstrap") == 2
+    assert calls.index("bootstrap") > max(i for i, c in enumerate(calls) if c == "print")
