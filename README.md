@@ -10,8 +10,8 @@ Ableton or FL Studio. The filename already holds the tempo and key:
 123bpm G#min - @beatsbycryptic - circles sample this - 2026-12-02.wav
 ```
 
-iSample runs quietly in the background on your **Mac or Windows PC**. You don't open it and there's
-nothing to click. Each person runs their own copy, with their own Discord bot, on their own computer.
+iSample runs quietly in the background on your computer. You don't open it and there's nothing to
+click. Each person runs their own copy, with their own Discord bot, on their own computer.
 
 ---
 
@@ -32,160 +32,17 @@ nothing to click. Each person runs their own copy, with their own Discord bot, o
 - **iSample only acts on your messages in your one channel.** It ignores everyone and everything else.
 - **Nothing runs in the cloud.** The download, conversion and analysis all happen on your computer.
 
-## What you need
+## Get started
 
-- **A Mac** (Apple silicon or Intel) with [Homebrew](https://brew.sh), **or a Windows 10/11 PC**.
-  Linux isn't supported.
-- A **Discord account** and the Discord app on your phone.
-- About **15 minutes** for setup, once.
+You need a computer, a Discord account, and the Discord app on your phone. Setup takes about 15
+minutes, once.
 
-> **Windows support is new.** Its parts have automated tests, but it hasn't had much real-world use
-> yet. If something doesn't work, please [open an issue](https://github.com/p-hubbell/isample/issues)
-> and include the log (see Troubleshooting).
+| | |
+|---|---|
+| 🍎 **[Set up on a Mac](docs/setup-mac.md)** | Apple silicon or Intel, with Homebrew |
+| 🪟 **[Set up on Windows](docs/setup-windows.md)** | Windows 10 or 11. **Experimental:** not yet run on a real Windows PC |
 
----
-
-## Setup
-
-Steps 2–3 (Discord) are the same everywhere. Steps 1, 4 and 5 have a **Mac** and a **Windows**
-version. On Windows, type the commands into **PowerShell** (Start menu → "PowerShell").
-
-### 1. Install iSample
-
-**Mac** (Terminal):
-
-```bash
-brew install ffmpeg python@3.11 git
-```
-
-```bash
-git clone https://github.com/p-hubbell/isample.git ~/isample
-```
-
-```bash
-cd ~/isample && "$(brew --prefix)/bin/python3.11" -m venv .venv && .venv/bin/pip install -e .
-```
-
-**Windows** (PowerShell):
-
-```powershell
-winget install -e --id Python.Python.3.11; winget install -e --id Gyan.FFmpeg; winget install -e --id Git.Git
-```
-
-**Close PowerShell and open a new one** so it finds the tools you just installed. Then:
-
-```powershell
-git clone https://github.com/p-hubbell/isample.git $HOME\isample
-```
-
-```powershell
-cd $HOME\isample; py -3.11 -m venv .venv; .venv\Scripts\pip install -e .
-```
-
-You can put the folder anywhere. If you move it later, re-run step 5.
-
-### 2. Make a private Discord server
-
-1. In Discord, click **+** at the bottom of the server list → **Create My Own** → **For me and my
-   friends**. Give it any name.
-2. Create a text channel, for example `#samples`.
-
-Keep this server to yourself. iSample only reacts to *your* messages anyway, but your samples channel
-stays tidier that way.
-
-### 3. Create your bot
-
-Go to the [Discord Developer Portal](https://discord.com/developers/applications):
-
-1. Click **New Application** and name it (for example *iSample*).
-2. Open the **Bot** tab:
-   - Turn on **Message Content Intent**, then **Save Changes**. *(If you skip this, the bot can't read
-     your links.)*
-   - Click **Reset Token** and copy the token. **Treat it like a password.** Don't paste it into chats,
-     files or screenshots. You'll enter it in step 5.
-3. Open **OAuth2 → URL Generator**:
-   - Scopes: tick **bot**.
-   - Bot permissions: tick **View Channels**, **Read Message History**, **Send Messages**, **Add
-     Reactions**.
-   - Open the generated URL at the bottom and add the bot to your server.
-
-### 4. Tell iSample which channel is yours
-
-1. In Discord: **Settings → Advanced → Developer Mode** on.
-2. Right-click your `#samples` channel → **Copy Channel ID**.
-3. Right-click your own name → **Copy User ID**.
-4. Create the config file and open it:
-
-   **Mac:**
-
-   ```bash
-   mkdir -p ~/Library/Application\ Support/isample && cp config.example.toml ~/Library/Application\ Support/isample/config.toml
-   ```
-
-   ```bash
-   open -e ~/Library/Application\ Support/isample/config.toml
-   ```
-
-   **Windows:**
-
-   ```powershell
-   mkdir -Force "$env:APPDATA\isample"; copy config.example.toml "$env:APPDATA\isample\config.toml"
-   ```
-
-   ```powershell
-   notepad "$env:APPDATA\isample\config.toml"
-   ```
-
-5. Paste the two numbers in (no quotes) and save:
-
-   ```toml
-   channel_id = 123456789012345678   # your #samples channel
-   owner_id = 234567890123456789     # you
-   ```
-
-### 5. Save the token and start iSample
-
-**Mac:**
-
-```bash
-.venv/bin/python -m isample set-token
-```
-
-```bash
-.venv/bin/python -m isample install-agent
-```
-
-**Windows:**
-
-```powershell
-.venv\Scripts\python -m isample set-token
-```
-
-```powershell
-.venv\Scripts\python -m isample install-agent
-```
-
-`set-token` asks for the bot token. Paste it and press Enter. Nothing appears while you type. The token
-is stored in the macOS Keychain or the Windows Credential Manager, not in a file.
-
-`install-agent` starts iSample in the background. From then on it starts by itself every time you log
-in and restarts if it ever stops. On a Mac this is a launchd agent: if macOS asks whether Python may
-use the `isample` Keychain item, choose **Always Allow**. On Windows it's a Task Scheduler task called
-*iSample*. It runs without a window.
-
-### 6. Point your DAW at the samples folder
-
-Samples go to the **iSample** folder inside your **Music** folder (created on the first save):
-`~/Music/iSample` on a Mac, `C:\Users\<you>\Music\iSample` on Windows.
-
-- **Ableton Live:** Browser → Places → **Add Folder…**
-- **FL Studio:** Options → File settings → **Browser extra search folders**
-
-### 7. Try it
-
-On your phone, open any Instagram reel → **Share** → **Discord** → your `#samples` channel → send.
-Watch for ⏳, then ✅ and a reply like *123 BPM · G# minor · saved as "…"*. You'll also get a
-notification on your computer.
+Linux isn't supported.
 
 ---
 
@@ -220,127 +77,25 @@ through them oldest first.
 update. After 7 days of failing they become ❌. The reply on your message is updated in place, so the
 channel doesn't fill up with bot messages.
 
+If something isn't working, see the troubleshooting section of the
+[Mac](docs/setup-mac.md#troubleshooting) or [Windows](docs/setup-windows.md#troubleshooting) guide.
+
 ## Settings
 
-The config file is at `~/Library/Application Support/isample/config.toml` (Mac) or
-`%APPDATA%\isample\config.toml` (Windows). Run `install-agent` again after changing it.
+The config file is at `~/Library/Application Support/isample/config.toml` on a Mac and
+`%APPDATA%\isample\config.toml` on Windows. Run `install-agent` again after changing it.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `channel_id` | *(required)* | The channel iSample watches |
 | `owner_id` | *(required)* | Your Discord user ID. Only your messages are processed |
 | `samples_dir` | `"~/Music/iSample"` | Where WAVs are saved |
-| `cookies_browser` | *(off)* | Use your Instagram login from a browser for posts that need it (see below) |
+| `cookies_browser` | *(off)* | Use your Instagram login from a browser for posts that need it: `"chrome"`, `"firefox"`, `"brave"`, `"safari"` on a Mac; `"firefox"` only on Windows |
 | `retry_interval_hours` | `3` | Minimum time between retries of a temporary failure |
 | `give_up_after_days` | `7` | When a temporary failure becomes ❌ |
 
-On Windows, write folder paths in **single** quotes so the backslashes are kept as they are:
-`samples_dir = 'D:\Samples\iSample'`.
-
-`cookies_browser` is optional. Most public reels work without it. Turn it on if you keep seeing 🔁
-with "login required" or rate-limit messages, and stay logged in to Instagram in that browser.
-
-- **Mac:** `"chrome"`, `"firefox"`, `"brave"` or `"safari"`. Safari needs **Full Disk Access** for the
-  Python in your `.venv` (System Settings → Privacy & Security).
-- **Windows:** use `"firefox"`. Chrome, Edge and Brave on Windows lock their cookies so that other
-  programs can't read them.
-
-## Commands
-
-Run from the iSample folder. On Windows, write `.venv\Scripts\python` instead of `.venv/bin/python`.
-
-| Command | What it does |
-|---|---|
-| `.venv/bin/python -m isample install-agent` | Start iSample in the background (or restart it) |
-| `.venv/bin/python -m isample uninstall-agent` | Stop it and remove it from login |
-| `.venv/bin/python -m isample set-token` | Save or replace the bot token |
-| `.venv/bin/python -m isample delete-token` | Remove the saved bot token |
-| `.venv/bin/python -m isample run` | Run in the foreground, logging to the terminal (for debugging) |
-
-## Troubleshooting
-
-Start with the log.
-
-**Mac:**
-
-```bash
-tail -50 ~/Library/Logs/isample.log
-```
-
-**Windows:**
-
-```powershell
-Get-Content "$env:LOCALAPPDATA\isample\isample.log" -Tail 50
-```
-
-**The bot doesn't react at all.**
-- Is it running?
-  - Mac: `launchctl print gui/$(id -u)/com.isample.worker | grep state` should say `running`.
-  - Windows: `schtasks /Query /TN iSample` should say `Running`.
-- Is the bot online in your server's member list? If not, check the log for a token error, then run
-  `set-token` and `install-agent` again.
-- "Privileged intents" in the log means **Message Content Intent** is off (setup step 3).
-- Double-check `channel_id` and `owner_id`. Shares in other channels or from other people are ignored
-  on purpose.
-- Make sure the bot can see the channel and has the four permissions from step 3.
-
-**🔁 "login required" or rate-limit messages:** set `cookies_browser` (see Settings), log in to
-Instagram in that browser, and run `install-agent` again.
-
-**❌ "no audio in this post":** it's a photo post, or a post with no sound.
-
-**❌ "not a post or reel":** the link points at a profile, story or audio page. Share the reel itself.
-
-**❌ "audio conversion failed" or a missing-ffmpeg error (Windows):** ffmpeg isn't on the PATH yet.
-Sign out of Windows and back in (or restart), then run `install-agent` again.
-
-**It worked, then stopped after I moved the folder:** run `install-agent` again from the new location.
-
-**Downloads started failing everywhere:** Instagram changes often. iSample updates its downloader
-(yt-dlp) every day and retries failures after each update, so this usually fixes itself within a day.
-
-## Updating
-
-**Mac:**
-
-```bash
-git pull && .venv/bin/pip install -e . && .venv/bin/python -m isample install-agent
-```
-
-**Windows:**
-
-```powershell
-git pull; .venv\Scripts\pip install -e .; .venv\Scripts\python -m isample install-agent
-```
-
-## Uninstalling
-
-Stop iSample and remove its token (on Windows, use `.venv\Scripts\python`):
-
-```bash
-.venv/bin/python -m isample uninstall-agent
-```
-
-```bash
-.venv/bin/python -m isample delete-token
-```
-
-Then delete its settings and log.
-
-**Mac:**
-
-```bash
-rm -rf ~/Library/Application\ Support/isample ~/Library/Logs/isample.log
-```
-
-**Windows:**
-
-```powershell
-Remove-Item -Recurse "$env:APPDATA\isample", "$env:LOCALAPPDATA\isample"
-```
-
-Your samples are left alone. Delete them yourself if you want. You can also delete the bot in the
-Discord Developer Portal.
+Most public reels work without `cookies_browser`. Turn it on if you keep seeing 🔁 with "login
+required" or rate-limit messages.
 
 ## Privacy and fair use
 
