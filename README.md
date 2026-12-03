@@ -281,3 +281,8 @@ The code lives in `src/isample/`:
 - `store.py`: SQLite state and the index CSV
 
 The design and implementation plan are in `docs/superpowers/`.
+
+## License
+
+[MIT](LICENSE). The license covers the iSample code only, not the samples you download with it (see
+[Privacy and fair use](#privacy-and-fair-use)).
