@@ -50,7 +50,7 @@ brew install ffmpeg python@3.11 git
 ```
 
 ```bash
-git clone <this-repo-url> ~/isample
+git clone https://github.com/p-hubbell/isample.git ~/isample
 ```
 
 ```bash
